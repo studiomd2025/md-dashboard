@@ -10,6 +10,7 @@ import {
   Share2,
   X,
 } from 'lucide-react';
+import { useRegisterBackLayer } from '../lib/backNavigation';
 
 interface ImageLightboxModalProps {
   isOpen: boolean;
@@ -65,6 +66,12 @@ export const ImageLightboxModal: React.FC<ImageLightboxModalProps> = ({
       setToastMsg('');
     }
   }, [isOpen, imageUrl, resetZoom]);
+
+  useRegisterBackLayer(
+    'lightbox-press-menu',
+    isOpen && showPressMenu,
+    () => setShowPressMenu(false)
+  );
 
   useEffect(() => {
     if (!isOpen) return;
@@ -514,7 +521,8 @@ export const ImageLightboxModal: React.FC<ImageLightboxModalProps> = ({
 
       {/* Full Viewport Drag & Zoom Stage Container (overflow-visible inner transform) */}
       <div
-        ref={containerRef}
+        ref={containerRef}
+
         onContextMenu={handleContextMenu}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}

@@ -80,6 +80,7 @@ import { TimeZoneSelect } from './TimeZoneSelect';
 import { FontSelect } from './FontSelect';
 import { YmdDateInput, YmdDateTimeInput } from './YmdDateInputs';
 import { mergePlayEvents, PLAY_EVENTS, type PlayEventItem } from './LiveTvView';
+import { useRegisterBackLayer } from '../lib/backNavigation';
 
 interface BackendConsoleViewProps {
   activeTab: BackendTab;
@@ -94,7 +95,7 @@ interface BackendConsoleViewProps {
   now: Date;
   onOpenNewComposer: () => void;
   onEditPost: (post: Post) => void;
-  onDeletePost: (id: string) => Promise<void>;
+  onOpenPost?: (post: Post) => void;
   onPublishNow: (post: Post) => Promise<void>;
   onTogglePin: (post: Post) => Promise<void>;
   onAddCountdown: (payload: {
@@ -252,7 +253,7 @@ export const BackendConsoleView: React.FC<BackendConsoleViewProps> = ({
   now,
   onOpenNewComposer,
   onEditPost,
-  onDeletePost,
+  onOpenPost,
   onPublishNow,
   onTogglePin,
   onAddCountdown,
@@ -405,6 +406,15 @@ export const BackendConsoleView: React.FC<BackendConsoleViewProps> = ({
   const [ctAccentEnd, setCtAccentEnd] = useState('#0284c7');
   const [ctBackdropUrl, setCtBackdropUrl] = useState('');
   const [isUploadingCustomThemeBg, setIsUploadingCustomThemeBg] = useState(false);
+
+  useRegisterBackLayer(
+    'theme-builder',
+    isAdmin && activeTab === 'design' && showCustomThemeBuilder,
+    () => {
+      setShowCustomThemeBuilder(false);
+      setEditingCustomThemeId(null);
+    }
+  );
 
   const [uploadError, setUploadError] = useState('');
 
@@ -1308,7 +1318,26 @@ export const BackendConsoleView: React.FC<BackendConsoleViewProps> = ({
                     key={post.id}
                     className="flex flex-col gap-3 py-3.5 sm:flex-row sm:items-center sm:justify-between"
                   >
-                    <div className="min-w-0">
+                    <div
+                      role={onOpenPost ? 'button' : undefined}
+                      tabIndex={onOpenPost ? 0 : undefined}
+                      onClick={onOpenPost ? () => onOpenPost(post) : undefined}
+                      onKeyDown={
+                        onOpenPost
+                          ? (e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                onOpenPost(post);
+                              }
+                            }
+                          : undefined
+                      }
+                      className={`min-w-0 flex-1 ${
+                        onOpenPost
+                          ? 'cursor-pointer rounded-xl px-1.5 py-0.5 -mx-1.5 transition-colors hover:bg-white/60 dark:hover:bg-slate-800/40'
+                          : ''
+                      }`}
+                    >
                       <div className="font-mono text-[11px] font-semibold text-sky-700 tabular-nums dark:text-sky-300">
                         Draft · Saved {formatPostTimestamp(post.createdAt)}
                         {post.attachments.length > 0
@@ -1336,13 +1365,6 @@ export const BackendConsoleView: React.FC<BackendConsoleViewProps> = ({
                         className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer"
                       >
                         Edit
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onDeletePost(post.id)}
-                        className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-rose-600 dark:border-slate-700 dark:bg-slate-800 cursor-pointer"
-                      >
-                        Delete
                       </button>
                     </div>
                   </div>
@@ -1381,7 +1403,26 @@ export const BackendConsoleView: React.FC<BackendConsoleViewProps> = ({
                     key={post.id}
                     className="flex flex-col gap-3 py-3.5 sm:flex-row sm:items-center sm:justify-between"
                   >
-                    <div className="min-w-0">
+                    <div
+                      role={onOpenPost ? 'button' : undefined}
+                      tabIndex={onOpenPost ? 0 : undefined}
+                      onClick={onOpenPost ? () => onOpenPost(post) : undefined}
+                      onKeyDown={
+                        onOpenPost
+                          ? (e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                onOpenPost(post);
+                              }
+                            }
+                          : undefined
+                      }
+                      className={`min-w-0 flex-1 ${
+                        onOpenPost
+                          ? 'cursor-pointer rounded-xl px-1.5 py-0.5 -mx-1.5 transition-colors hover:bg-white/60 dark:hover:bg-slate-800/40'
+                          : ''
+                      }`}
+                    >
                       <div className="font-mono text-[11px] font-semibold text-amber-700 tabular-nums dark:text-amber-300">
                         Scheduled · {formatPostTimestamp(post.scheduledFor || post.publishedAt, true, post.scheduledTimeZone)} ({getTimeZoneAbbr(post.scheduledTimeZone, post.scheduledFor || post.publishedAt)})
                       </div>
@@ -1407,13 +1448,6 @@ export const BackendConsoleView: React.FC<BackendConsoleViewProps> = ({
                       >
                         Edit
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => onDeletePost(post.id)}
-                        className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-rose-600 dark:border-slate-700 dark:bg-slate-800 cursor-pointer"
-                      >
-                        Delete
-                      </button>
                     </div>
                   </div>
                 ))}
@@ -1434,7 +1468,26 @@ export const BackendConsoleView: React.FC<BackendConsoleViewProps> = ({
                     key={post.id}
                     className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between"
                   >
-                    <div className="min-w-0">
+                    <div
+                      role={onOpenPost ? 'button' : undefined}
+                      tabIndex={onOpenPost ? 0 : undefined}
+                      onClick={onOpenPost ? () => onOpenPost(post) : undefined}
+                      onKeyDown={
+                        onOpenPost
+                          ? (e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                onOpenPost(post);
+                              }
+                            }
+                          : undefined
+                      }
+                      className={`min-w-0 flex-1 ${
+                        onOpenPost
+                          ? 'cursor-pointer rounded-xl px-1.5 py-0.5 -mx-1.5 transition-colors hover:bg-white/60 dark:hover:bg-slate-800/40'
+                          : ''
+                      }`}
+                    >
                       <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
                         <span>{formatPostTimestamp(post.publishedAt, true, post.scheduledTimeZone)}</span>
                         {isPinned && (
@@ -1465,13 +1518,6 @@ export const BackendConsoleView: React.FC<BackendConsoleViewProps> = ({
                         className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer"
                       >
                         Edit
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onDeletePost(post.id)}
-                        className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50 dark:border-slate-700 dark:bg-slate-800 cursor-pointer"
-                      >
-                        Delete
                       </button>
                     </div>
                   </div>
@@ -3483,6 +3529,8 @@ const ManagePlaylistsModal: React.FC<ManagePlaylistsModalProps> = ({
   onDelete,
   onRestore,
 }) => {
+  useRegisterBackLayer('manage-playlists', true, onClose);
+
   useEffect(() => {
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';

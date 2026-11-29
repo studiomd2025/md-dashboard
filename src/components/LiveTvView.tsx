@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { normalizeShortsToWatchUrl } from '../lib/mediaUtils';
 import { fetchJsonWithRetry, fetchYouTubePlaylist } from '../lib/apiClient';
+import { useRegisterBackLayer } from '../lib/backNavigation';
 import type { PlayEventRecord } from '../types';
 
 const RemoteIcon: React.FC<{ className?: string }> = ({
@@ -677,6 +678,44 @@ export const LiveTvView: React.FC<LiveTvViewProps> = ({
   const playerContainerRef = useRef<HTMLDivElement>(null);
   const playerIframeRef = useRef<HTMLIFrameElement>(null);
   const [ch4PlaybackStarted, setCh4PlaybackStarted] = useState(false);
+
+  // Register nested sub-views, fullscreen, mini-player drawers, and playlist modal on back stack
+  useRegisterBackLayer(
+    'live-era',
+    isActiveTab && Boolean(currentEra),
+    () => {
+      setCurrentYear(null);
+      setCurrentEra(null);
+    }
+  );
+  useRegisterBackLayer(
+    'live-year',
+    isActiveTab && Boolean(currentEra && currentYear),
+    () => setCurrentYear(null)
+  );
+  useRegisterBackLayer('live-fullscreen', isFullscreen, () => {
+    if (document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {});
+    }
+  });
+  useRegisterBackLayer(
+    'live-mini-drawer',
+    (floatingEnabled || isFullscreen) && activeMiniDrawer !== 'none',
+    () => {
+      setRemoteBrowsePlayEvents(false);
+      setActiveMiniDrawer('none');
+    }
+  );
+  useRegisterBackLayer(
+    'live-mini-play-events',
+    (floatingEnabled || isFullscreen) &&
+      activeMiniDrawer === 'remote' &&
+      remoteBrowsePlayEvents,
+    () => setRemoteBrowsePlayEvents(false)
+  );
+  useRegisterBackLayer('live-playlist-modal', showPlaylistDrawer, () =>
+    setShowPlaylistDrawer(false)
+  );
 
   useEffect(() => {
     if (typeof window === 'undefined') return;

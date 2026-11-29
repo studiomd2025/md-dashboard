@@ -1,7 +1,8 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import ReactDOM from 'react-dom';
 import { Check, ChevronDown } from 'lucide-react';
 import type { DiaryFont } from '../types';
+import { useRegisterBackLayer } from '../lib/backNavigation';
 
 export interface FontOption {
   id: DiaryFont;
@@ -53,6 +54,8 @@ export const FontSelect: React.FC<FontSelectProps> = ({
   buttonClassName = '',
 }) => {
   const [open, setOpen] = useState(false);
+  const uid = useId();
+  useRegisterBackLayer(`font-select-${uid}`, open, () => setOpen(false));
   const containerRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const [coords, setCoords] = useState<{ top: number; left: number; width: number; placeAbove: boolean }>({

@@ -115,6 +115,12 @@ import {
   refreshAllNativeWidgets,
   syncCountdownsToNative,
 } from './lib/widgetBridge';
+import {
+  BackNavigationProvider,
+  useBackNavigation,
+  useRegisterBackLayer,
+  type ViewStackEntry,
+} from './lib/backNavigation';
 
 const CACHED_CUSTOM_THEMES_KEY = 'md_cached_custom_themes_v1';
 
@@ -169,8 +175,18 @@ const getInitialDesignState = (): DesignSettings => {
   return fallback;
 };
 
-export default function App() {
+function AppContent({
+  restoredNavState,
+}: {
+  restoredNavState: {
+    view: ActiveView;
+    postId: string | null;
+    countdownId: string | null;
+    settingsTab?: BackendTab;
+  } | null;
+}) {
   useSystemAnimationGuard();
+  const { pushView, popTopmost, closeAllOverlays } = useBackNavigation();
   const [posts, setPosts] = useState<Post[]>(() => {
     if (typeof window === 'undefined') return [];
     try {
@@ -296,26 +312,35 @@ export default function App() {
     null
   );
 
-  const inAppWebModalRef = useRef(inAppWebModal);
-  inAppWebModalRef.current = inAppWebModal;
+  useEffect(() => {
+    if (!restoredNavState) return;
+    setActiveView(restoredNavState.view);
+    setSelectedPostId(restoredNavState.postId);
+    setSelectedCountdownId(restoredNavState.countdownId);
+    if (restoredNavState.settingsTab) {
+      setSettingsTab(restoredNavState.settingsTab);
+    }
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem('md_active_view', restoredNavState.view);
+    }
+  }, [restoredNavState]);
 
-  const lightboxRef = useRef(lightbox);
-  lightboxRef.current = lightbox;
-
-  const composerOpenRef = useRef(composerOpen);
-  composerOpenRef.current = composerOpen;
-
-  const registerModalOpenRef = useRef(registerModalOpen);
-  registerModalOpenRef.current = registerModalOpen;
-
-  const isMobileSidebarOpenRef = useRef(isMobileSidebarOpen);
-  isMobileSidebarOpenRef.current = isMobileSidebarOpen;
-
-  const isMobileDateSearchOpenRef = useRef(isMobileDateSearchOpen);
-  isMobileDateSearchOpenRef.current = isMobileDateSearchOpen;
-
-  const selectedPostIdRef = useRef(selectedPostId);
-  selectedPostIdRef.current = selectedPostId;
+  useRegisterBackLayer('mobile-sidebar', isMobileSidebarOpen, () =>
+    setIsMobileSidebarOpen(false)
+  );
+  useRegisterBackLayer('rich-composer', composerOpen, () => {
+    setComposerOpen(false);
+    setEditingPost(null);
+  });
+  useRegisterBackLayer('mobile-date-search', isMobileDateSearchOpen, () =>
+    setIsMobileDateSearchOpen(false)
+  );
+  useRegisterBackLayer('in-app-web-modal', inAppWebModal.isOpen, () =>
+    setInAppWebModal({ isOpen: false, url: '', title: '' })
+  );
+  useRegisterBackLayer('register-modal', registerModalOpen, () =>
+    setRegisterModalOpen(false)
+  );
 
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [notifications, setNotifications] = useState<AppNotificationItem[]>(() =>
@@ -496,55 +521,6 @@ export default function App() {
     setIsTwoColViewport(mq.matches);
     mq.addEventListener('change', onChange);
     return () => mq.removeEventListener('change', onChange);
-  }, []);
-
-  useEffect(() => {
-    const onPopState = () => {
-      if (inAppWebModalRef.current.isOpen) {
-        setInAppWebModal({ isOpen: false, url: '', title: '' });
-        return;
-      }
-      if (lightboxRef.current) {
-        setLightbox(null);
-        return;
-      }
-      if (composerOpenRef.current) {
-        setComposerOpen(false);
-        setEditingPost(null);
-        return;
-      }
-      if (registerModalOpenRef.current) {
-        setRegisterModalOpen(false);
-        return;
-      }
-      if (isMobileSidebarOpenRef.current) {
-        setIsMobileSidebarOpen(false);
-        return;
-      }
-      if (isMobileDateSearchOpenRef.current) {
-        setIsMobileDateSearchOpen(false);
-        return;
-      }
-
-      const params = new URLSearchParams(window.location.search);
-      const nextPostId = params.get('post');
-      const nextCdId = params.get('countdown');
-
-      if (selectedPostIdRef.current && !nextPostId) {
-        setSelectedPostId(null);
-        return;
-      }
-
-      setSelectedPostId(nextPostId);
-      setSelectedCountdownId(nextCdId);
-      if (nextPostId) {
-        setActiveView('timeline');
-      } else if (nextCdId || window.location.hash === '#/next') {
-        setActiveView('next');
-      }
-    };
-    window.addEventListener('popstate', onPopState);
-    return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
   useEffect(() => {
@@ -1212,30 +1188,18 @@ export default function App() {
 
   const openInAppWeb = (url: string, title: string) => {
     setInAppWebModal({ isOpen: true, url, title });
-    if (typeof window !== 'undefined') {
-      window.history.pushState({ modal: 'inAppWebModal' }, '');
-    }
   };
 
   const closeInAppWeb = () => {
     setInAppWebModal({ isOpen: false, url: '', title: '' });
-    if (typeof window !== 'undefined' && window.history.state?.modal === 'inAppWebModal') {
-      window.history.back();
-    }
   };
 
   const openLightbox = (url: string, title?: string) => {
     setLightbox({ url, title });
-    if (typeof window !== 'undefined') {
-      window.history.pushState({ modal: 'lightbox' }, '');
-    }
   };
 
   const closeLightbox = () => {
     setLightbox(null);
-    if (typeof window !== 'undefined' && window.history.state?.modal === 'lightbox') {
-      window.history.back();
-    }
   };
 
   const openNewComposer = () => {
@@ -1245,53 +1209,32 @@ export default function App() {
     }
     setEditingPost(null);
     setComposerOpen(true);
-    if (typeof window !== 'undefined') {
-      window.history.pushState({ modal: 'composer' }, '');
-    }
   };
 
   const openEditComposer = (post: Post) => {
     setEditingPost(post);
     setComposerOpen(true);
-    if (typeof window !== 'undefined') {
-      window.history.pushState({ modal: 'composer' }, '');
-    }
   };
 
   const closeComposer = () => {
     setComposerOpen(false);
     setEditingPost(null);
-    if (typeof window !== 'undefined' && window.history.state?.modal === 'composer') {
-      window.history.back();
-    }
   };
 
   const openRegisterModal = () => {
     setRegisterModalOpen(true);
-    if (typeof window !== 'undefined') {
-      window.history.pushState({ modal: 'register' }, '');
-    }
   };
 
   const closeRegisterModal = () => {
     setRegisterModalOpen(false);
-    if (typeof window !== 'undefined' && window.history.state?.modal === 'register') {
-      window.history.back();
-    }
   };
 
   const openMobileSidebar = () => {
     setIsMobileSidebarOpen(true);
-    if (typeof window !== 'undefined') {
-      window.history.pushState({ modal: 'sidebar' }, '');
-    }
   };
 
   const closeMobileSidebar = () => {
     setIsMobileSidebarOpen(false);
-    if (typeof window !== 'undefined' && window.history.state?.modal === 'sidebar') {
-      window.history.back();
-    }
   };
 
   const toggleMobileSidebar = () => {
@@ -1304,16 +1247,10 @@ export default function App() {
 
   const openMobileDateSearch = () => {
     setIsMobileDateSearchOpen(true);
-    if (typeof window !== 'undefined') {
-      window.history.pushState({ modal: 'dateSearch' }, '');
-    }
   };
 
   const closeMobileDateSearch = () => {
     setIsMobileDateSearchOpen(false);
-    if (typeof window !== 'undefined' && window.history.state?.modal === 'dateSearch') {
-      window.history.back();
-    }
   };
 
   const toggleMobileDateSearch = () => {
@@ -1327,27 +1264,16 @@ export default function App() {
   const openPostDetail = (post: Post) => {
     setSelectedPostId(post.id);
     setActiveView('timeline');
-    const url = new URL(window.location.href);
-    url.searchParams.set('post', post.id);
-    window.history.pushState({ postId: post.id }, '', url.pathname + url.search);
+    pushView({
+      view: 'timeline',
+      postId: post.id,
+      countdownId: null,
+    });
     scrollPageToTop('smooth');
   };
 
   const closePostDetail = () => {
-    setSelectedPostId(null);
-    const url = new URL(window.location.href);
-    if (url.searchParams.has('post')) {
-      url.searchParams.delete('post');
-      if (typeof window !== 'undefined' && window.history.state?.postId) {
-        window.history.back();
-      } else if (typeof window !== 'undefined') {
-        window.history.pushState(
-          {},
-          '',
-          url.pathname + (url.search ? url.search : '')
-        );
-      }
-    }
+    popTopmost();
   };
 
   const openCountdownPage = (countdownId?: string) => {
@@ -1355,22 +1281,15 @@ export default function App() {
     setSelectedPostId(null);
     setSelectedCountdownId(targetId);
     setActiveView('next');
+    pushView({
+      view: 'next',
+      postId: null,
+      countdownId: targetId,
+    });
     if (typeof window !== 'undefined') {
-      const url = new URL(window.location.href);
-      url.searchParams.delete('post');
-      if (targetId) {
-        url.searchParams.set('countdown', targetId);
-      } else {
-        url.searchParams.delete('countdown');
-      }
-      window.history.pushState(
-        { countdownId: targetId },
-        '',
-        url.pathname + (url.search ? url.search : '') + '#/next'
-      );
       window.localStorage.setItem('md_active_view', 'next');
-      scrollPageToTop('smooth');
     }
+    scrollPageToTop('smooth');
   };
 
   const handleNavigateView = (view: ActiveView) => {
@@ -1378,41 +1297,35 @@ export default function App() {
       view === 'live' && pendingPlayEventScrollRef.current;
     pendingPlayEventScrollRef.current = false;
 
-    if (inAppWebModal.isOpen) setInAppWebModal({ isOpen: false, url: '', title: '' });
-    if (lightbox) setLightbox(null);
-    if (composerOpen) setComposerOpen(false);
-    if (registerModalOpen) setRegisterModalOpen(false);
-    if (isMobileSidebarOpen) setIsMobileSidebarOpen(false);
-    if (isMobileDateSearchOpen) setIsMobileDateSearchOpen(false);
+    if (view === 'live' && activeView === 'live') {
+      scrollPageToTop('smooth');
+      return;
+    }
+    if (view === 'timeline' && activeView === 'timeline' && !selectedPostId) {
+      scrollPageToTop('smooth');
+      return;
+    }
 
+    closeAllOverlays();
     setSelectedPostId(null);
     if (view !== 'next') {
       setSelectedCountdownId(null);
     }
-    const url = new URL(window.location.href);
-    let mutatedSearch = false;
-    if (url.searchParams.has('post')) {
-      url.searchParams.delete('post');
-      mutatedSearch = true;
-    }
-    if (view !== 'next' && url.searchParams.has('countdown')) {
-      url.searchParams.delete('countdown');
-      mutatedSearch = true;
-    }
-    if (mutatedSearch) {
-      window.history.pushState(
-        {},
-        '',
-        url.pathname + (url.search ? url.search : '')
-      );
-    }
+
     setActiveView(view);
     if (typeof window !== 'undefined') {
-      window.location.hash = view === 'timeline' ? '#/timeline' : `#/${view}`;
       window.localStorage.setItem('md_active_view', view);
-      if (!shouldPreserveScrollForPlayEvent) {
-        scrollPageToTop('auto');
-      }
+    }
+
+    pushView({
+      view,
+      postId: null,
+      countdownId: view === 'next' ? selectedCountdownId : null,
+      settingsTab: view === 'settings' ? settingsTab : undefined,
+    });
+
+    if (!shouldPreserveScrollForPlayEvent) {
+      scrollPageToTop('auto');
     }
   };
 
@@ -1946,7 +1859,6 @@ export default function App() {
                                     onOpenPost={openPostDetail}
                                     onSelectTag={handleSelectTag}
                                     onEdit={openEditComposer}
-                                    onDelete={handleDeletePost}
                                     onTogglePin={handleTogglePin}
                                     onOpenLightbox={openLightbox}
                                     onOpenInAppWeb={openInAppWeb}
@@ -1969,7 +1881,6 @@ export default function App() {
                               onOpenPost={openPostDetail}
                               onSelectTag={handleSelectTag}
                               onEdit={openEditComposer}
-                              onDelete={handleDeletePost}
                               onTogglePin={handleTogglePin}
                               onOpenLightbox={openLightbox}
                               onOpenInAppWeb={openInAppWeb}
@@ -2310,5 +2221,75 @@ export default function App() {
 
       <OfflineIndicator />
     </div>
+  );
+}
+
+export default function App() {
+  const [initialNavState] = useState(() => {
+    if (typeof window === 'undefined') {
+      return {
+        view: 'timeline' as ActiveView,
+        postId: null as string | null,
+        countdownId: null as string | null,
+      };
+    }
+    const hash = window.location.hash;
+    const params = new URLSearchParams(window.location.search);
+    const postId = params.get('post');
+    const countdownId = params.get('countdown');
+    let view: ActiveView = 'timeline';
+
+    if (postId) {
+      view = 'timeline';
+    } else if (countdownId || hash === '#/next') {
+      view = 'next';
+    } else if (hash === '#/live') {
+      view = 'live';
+    } else if (hash === '#/settings') {
+      view = 'settings';
+    } else if (hash === '#/install') {
+      view = 'install';
+    } else if (hash === '#/timeline') {
+      view = 'timeline';
+    } else {
+      const saved = window.localStorage.getItem('md_active_view');
+      if (
+        saved === 'live' ||
+        saved === 'settings' ||
+        saved === 'install' ||
+        saved === 'timeline' ||
+        saved === 'next'
+      ) {
+        view = saved as ActiveView;
+      }
+    }
+    return { view, postId, countdownId };
+  });
+
+  const [restoredState, setRestoredState] = useState<{
+    view: ActiveView;
+    postId: string | null;
+    countdownId: string | null;
+    settingsTab?: BackendTab;
+  } | null>(null);
+
+  const handleRestoreView = useCallback((entry: ViewStackEntry) => {
+    setRestoredState({
+      view: entry.view,
+      postId: entry.postId,
+      countdownId: entry.countdownId,
+      settingsTab: entry.settingsTab,
+    });
+  }, []);
+
+  return (
+    <BackNavigationProvider
+      initialView={initialNavState.view}
+      initialPostId={initialNavState.postId}
+      initialCountdownId={initialNavState.countdownId}
+      onRestoreView={handleRestoreView}
+    >
+      <AppContent restoredNavState={restoredState} />
+    </BackNavigationProvider>
   );
 }

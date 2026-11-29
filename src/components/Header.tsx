@@ -17,6 +17,7 @@ import {
 import type { ActiveView } from '../types';
 import type { AppNotificationItem } from '../lib/notifications';
 import { formatDateYmd } from '../lib/mediaUtils';
+import { useRegisterBackLayer } from '../lib/backNavigation';
 
 interface HeaderProps {
   activeView: ActiveView;
@@ -71,6 +72,10 @@ export const Header: React.FC<HeaderProps> = ({
   const [checkingNotifs, setCheckingNotifs] = useState(false);
 
   const unreadCount = notifications.filter((n) => !n.read).length;
+
+  useRegisterBackLayer('header-notifications', notifOpen, () =>
+    setNotifOpen(false)
+  );
 
   useEffect(() => {
     if (!notifOpen) return;

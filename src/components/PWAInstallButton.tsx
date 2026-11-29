@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Download, Smartphone, WifiOff, X } from 'lucide-react';
 import { useOnlineStatus, usePWAInstall } from '../hooks/usePWAInstall';
+import { useRegisterBackLayer } from '../lib/backNavigation';
 
 const ANDROID_RELEASES_URL =
   'https://github.com/studiomd2025/md-dashboard/releases';
@@ -10,6 +11,10 @@ export const PWAInstallButton: React.FC<{ variant?: 'compact' | 'full' }> = ({
 }) => {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const [showIOSGuide, setShowIOSGuide] = useState(false);
+
+  useRegisterBackLayer('ios-install-guide', showIOSGuide, () =>
+    setShowIOSGuide(false)
+  );
 
   const androidLinkClass = `inline-flex items-center justify-center gap-2 rounded-xl border border-sky-200/80 bg-white/75 font-medium text-sky-900 transition-colors hover:bg-white dark:border-sky-800/50 dark:bg-slate-900/60 dark:text-sky-100 whitespace-nowrap shrink-0 cursor-pointer ${
     variant === 'full' ? 'w-full px-4 py-2.5 text-sm' : 'px-3.5 py-2 text-xs'

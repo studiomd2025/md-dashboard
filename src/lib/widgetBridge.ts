@@ -24,6 +24,7 @@ interface MdWidgetBridgePlugin {
   }): Promise<{ shown?: boolean }>;
   checkNotificationsNow(): Promise<void>;
   getNotificationStatus(): Promise<{ enabled: boolean }>;
+  setCanExitOnBack?(options: { canExit: boolean }): Promise<void>;
 }
 
 function getBridgePlugin(): MdWidgetBridgePlugin | null {
@@ -134,5 +135,15 @@ export async function getNativeNotificationEnabled(): Promise<boolean | null> {
     return Boolean(res?.enabled);
   } catch {
     return null;
+  }
+}
+
+export async function setNativeCanExitOnBack(canExit: boolean): Promise<void> {
+  const plugin = getBridgePlugin();
+  if (!plugin?.setCanExitOnBack) return;
+  try {
+    await plugin.setCanExitOnBack({ canExit });
+  } catch {
+    // ignore
   }
 }

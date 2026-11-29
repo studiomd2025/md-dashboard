@@ -189,4 +189,11 @@ class WidgetBridge : Plugin() {
             put("url", WidgetApiClient.loadBaseUrl(context))
         })
     }
+
+    @PluginMethod
+    fun setCanExitOnBack(call: PluginCall) {
+        val canExit = call.getBoolean("canExit", false) ?: false
+        (activity as? com.studiomd.dashboard.MainActivity)?.setCanExitOnBack(canExit)
+        call.resolve()
+    }
 }

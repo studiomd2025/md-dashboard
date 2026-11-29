@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Calendar,
@@ -8,6 +8,7 @@ import {
   Clock,
   X,
 } from 'lucide-react';
+import { useRegisterBackLayer } from '../lib/backNavigation';
 
 /**
  * Formats canonical YYYY-MM-DD (or yyyy.m.d) to unpadded yyyy.m.d (e.g. 2026.3.5).
@@ -394,6 +395,9 @@ export const YmdDateInput: React.FC<YmdDateInputProps> = ({
   const [focused, setFocused] = useState(false);
   const [open, setOpen] = useState(false);
   const [coords, setCoords] = useState<PopoverCoords | null>(null);
+  const uid = useId();
+
+  useRegisterBackLayer(`ymd-date-${uid}`, open, () => setOpen(false));
 
   const normalizedIso = parseDotYmdToIso(value) || '';
   const initialParts = parseIsoParts(normalizedIso || getTodayIso())!;
@@ -633,6 +637,9 @@ export const YmdDateTimeInput: React.FC<YmdDateTimeInputProps> = ({
   const [focused, setFocused] = useState(false);
   const [open, setOpen] = useState(false);
   const [coords, setCoords] = useState<PopoverCoords | null>(null);
+  const uid = useId();
+
+  useRegisterBackLayer(`ymd-datetime-${uid}`, open, () => setOpen(false));
 
   const normalizedWall = parseDotDateTimeToWallClock(value) || '';
   const [datePart, timePart] = normalizedWall
