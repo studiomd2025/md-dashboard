@@ -14,7 +14,7 @@ export default defineConfig(() => {
         injectRegister: null,
         includeAssets: [
           'favicon.svg',
-          'favicon-md.png',
+          'favicon.png',
           'apple-touch-icon-md.png',
           'pwa-md-192x192.png',
           'pwa-md-512x512.png',
